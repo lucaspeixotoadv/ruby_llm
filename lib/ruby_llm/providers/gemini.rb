@@ -14,6 +14,15 @@ module RubyLLM
       include Gemini::Media
       include Gemini::CachedContents
 
+      # Google answers 429 RESOURCE_EXHAUSTED when a project reaches its spending
+      # cap or its prepaid credits run out. The free tier per-minute limits answer
+      # 429 as well, and also say "check your plan and billing details", so only
+      # the wording of the two billing cases counts.
+      BILLING_EXHAUSTED_PATTERNS = [
+        /spending cap/i,
+        /prepayment credits are depleted/i
+      ].freeze
+
       def api_base
         @config.gemini_api_base || 'https://generativelanguage.googleapis.com/v1beta'
       end
@@ -23,6 +32,10 @@ module RubyLLM
       # it does not. See `Gemini::Tools#format_tool_result`.
       def tool_results_carry_attachments?
         true
+      end
+
+      def billing_exhausted?(response)
+        error_message_matches?(response, BILLING_EXHAUSTED_PATTERNS)
       end
 
       def headers

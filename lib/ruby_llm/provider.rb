@@ -150,6 +150,14 @@ module RubyLLM
       end
     end
 
+    # Whether the error answer says the account's money is exhausted (spending
+    # cap reached, prepaid credits depleted, no billing), whatever the HTTP
+    # status. A provider overrides it only with signals that cannot be mistaken
+    # for a rate limit; the default never claims it.
+    def billing_exhausted?(_response)
+      false
+    end
+
     def format_messages(messages)
       messages.map do |msg|
         {
@@ -305,6 +313,11 @@ module RubyLLM
         mime_type,
         File.basename(expanded_path)
       )
+    end
+
+    def error_message_matches?(response, patterns)
+      message = parse_error(response).to_s
+      patterns.any? { |pattern| message.match?(pattern) }
     end
 
     def try_parse_json(maybe_json)

@@ -34,7 +34,7 @@ module RubyLLM
       def parse_error(provider:, response:) # rubocop:disable Metrics/PerceivedComplexity
         message = provider&.parse_error(response)
 
-        case response.status
+        case status_for(provider, response)
         when 200..399
           message
         when 400
@@ -68,6 +68,13 @@ module RubyLLM
       end
 
       private
+
+      # An exhausted balance is a 402 whatever status the provider used for it.
+      def status_for(provider, response)
+        return response.status if response.status < 400
+
+        provider&.billing_exhausted?(response) ? 402 : response.status
+      end
 
       def context_length_exceeded?(message)
         return false if message.to_s.empty?

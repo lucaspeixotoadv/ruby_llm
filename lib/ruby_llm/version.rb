@@ -1,5 +1,5 @@
 # frozen_string_literal: true
 
 module RubyLLM
-  VERSION = '1.16.16'
+  VERSION = '1.16.17'
 end

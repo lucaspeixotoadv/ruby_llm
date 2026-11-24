@@ -14,8 +14,19 @@ module RubyLLM
       include OpenAI::Media
       include OpenAI::Transcription
 
+      # OpenAI answers 429 with the error code `insufficient_quota` when the
+      # account is out of credits. A real rate limit carries the code
+      # `rate_limit_exceeded`, so the code decides and the message does not.
+      INSUFFICIENT_QUOTA_CODE = 'insufficient_quota'
+
       def api_base
         @config.openai_api_base || 'https://api.openai.com/v1'
+      end
+
+      def billing_exhausted?(response)
+        body = try_parse_json(response.body)
+        error = body['error'] if body.is_a?(Hash)
+        error.is_a?(Hash) && error['code'] == INSUFFICIENT_QUOTA_CODE
       end
 
       def headers

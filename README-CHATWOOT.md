@@ -34,6 +34,7 @@ O Chatwoot consome **sempre uma tag imutável**, nunca a branch.
 | `1.16.14` | resultado de ferramenta marcado como erro (`Tool::ErrorResult`, `Message#tool_error?`): `is_error` na Anthropic, `status: "error"` no Bedrock |
 | `1.16.15` | parâmetros das ferramentas em JSON Schema no Gemini 2.5 em diante (`parametersJsonSchema`): o objeto livre deixa de chegar ao modelo sem campos |
 | `1.16.16` | a detecção de modelos de transcrição da Mistral (`voxtral`) deixa de usar regex de tempo polinomial (CVE-2026-67989) |
+| `1.16.17` | resposta do provedor que diz que o dinheiro da conta acabou (limite de gastos, créditos esgotados, cota sem saldo) vira `PaymentRequiredError`, e não `RateLimitError` |
 
 `RubyLLM::VERSION` acompanha a tag: a partir da `1.16.3` a constante é a
 mesma coisa que a tag, e não mais a versão da base upstream. Ela ficou presa
@@ -875,3 +876,29 @@ passada, sem voltar atrás. O resultado é o mesmo para os identificadores reais
 
 O `bundler-audit` continua apontando as advisories de ReDoS, porque a base só as
 reconhece como corrigidas nas versões a partir da 2.0.0.rc1.
+
+### 1.16.17 — o saldo esgotado deixa de ser limite de requisições
+
+**O problema.** `ErrorMiddleware` mapeava todo 429 para `RateLimitError`. O Gemini
+responde 429 `RESOURCE_EXHAUSTED` quando o projeto atinge o limite de gastos ou os
+créditos pré-pagos acabam, e a OpenAI responde 429 com o código `insufficient_quota`
+quando a conta fica sem créditos. Quem usa a biblioteca tratava o erro como
+transitório e repetia a chamada, que não tem como dar certo.
+
+**A correção.** `Provider#billing_exhausted?(response)` diz se a resposta de erro
+afirma que o dinheiro da conta acabou, qualquer que seja o status HTTP. O padrão é
+`false`, e cada provedor só o sobrescreve com sinais que não se confundem com um
+limite de requisições. `ErrorMiddleware` consulta esse método antes de olhar o
+status e levanta `PaymentRequiredError`. O 402 que já existia continua igual.
+
+| Provedor | Sinal |
+|---|---|
+| Gemini (e Vertex AI, que herda dele) | a mensagem diz `spending cap` ou `prepayment credits are depleted` |
+| OpenAI (e os que herdam dela) | o código do erro é `insufficient_quota`, lido do corpo e não da mensagem |
+| Anthropic | a mensagem diz `credit balance is too low` (vem como 400) |
+
+A frase `You exceeded your current quota, please check your plan and billing details`
+não conta. O Gemini a usa também nos limites por minuto do plano gratuito, e a
+OpenAI na mensagem de `rate_limit_exceeded`. Um limite de requisições de verdade
+continua `RateLimitError`. Os demais provedores seguem como estavam, porque não
+há sinal que separe com segurança o saldo esgotado do limite de requisições.

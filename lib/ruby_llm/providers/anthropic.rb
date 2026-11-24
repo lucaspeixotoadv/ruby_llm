@@ -11,6 +11,10 @@ module RubyLLM
       include Anthropic::Streaming
       include Anthropic::Tools
 
+      # Anthropic answers 400 invalid_request_error when the credit balance
+      # runs out.
+      BILLING_EXHAUSTED_PATTERNS = [/credit balance is too low/i].freeze
+
       def api_base
         @config.anthropic_api_base || 'https://api.anthropic.com'
       end
@@ -18,6 +22,10 @@ module RubyLLM
       # Tool results take image and document blocks.
       def tool_results_carry_attachments?
         true
+      end
+
+      def billing_exhausted?(response)
+        error_message_matches?(response, BILLING_EXHAUSTED_PATTERNS)
       end
 
       def maybe_normalize_temperature(temperature, model)
