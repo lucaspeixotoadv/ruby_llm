@@ -22,6 +22,11 @@ module RubyLLM
         @authorizer = nil
       end
 
+      # Inherits the request shape of its parent, not an endpoint that counts it.
+      def counts_tokens?
+        false
+      end
+
       def api_base
         return @config.vertexai_api_base if @config.vertexai_api_base
 

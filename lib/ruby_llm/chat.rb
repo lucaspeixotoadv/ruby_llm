@@ -158,6 +158,20 @@ module RubyLLM
       Cost.aggregate(messages.map { |message| message.cost(model: message.model_info || model) })
     end
 
+    # The input tokens of the request this chat would send now (its messages,
+    # instructions, tools, schema and model), counted by the provider.
+    def count_tokens
+      @provider.count_tokens(
+        messages,
+        tools: @tools,
+        tool_prefs: @tool_prefs,
+        model: @model,
+        schema: @schema,
+        thinking: @thinking,
+        headers: @headers
+      )
+    end
+
     def complete(&)
       instrument_completion(&)
     end

@@ -5,6 +5,7 @@ module RubyLLM
     # Anthropic Claude API integration.
     class Anthropic < Provider
       include Anthropic::Chat
+      include Anthropic::CountTokens
       include Anthropic::Embeddings
       include Anthropic::Media
       include Anthropic::Models

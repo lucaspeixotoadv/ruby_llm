@@ -12,6 +12,11 @@ module RubyLLM
       include Azure::Media
       include Azure::Models
 
+      # Inherits the request shape of its parent, not an endpoint that counts it.
+      def counts_tokens?
+        false
+      end
+
       def api_base
         @config.azure_api_base
       end

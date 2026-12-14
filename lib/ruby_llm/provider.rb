@@ -47,7 +47,7 @@ module RubyLLM
 
       payload = Utils.deep_merge(
         render_payload(
-          tool_results_carry_attachments? ? messages : ToolResultAttachments.relocate(messages),
+          messages_for_payload(messages),
           tools: tools,
           tool_prefs: tool_prefs,
           temperature: normalized_temperature,
@@ -65,6 +65,33 @@ module RubyLLM
       else
         sync_response @connection, payload, headers
       end
+    end
+
+    # The input tokens of the request `complete` would send now, counted by the
+    # provider's own endpoint. The payload is rendered by the same code as the
+    # completion's, then reduced to what the counting endpoint takes. Counting
+    # is a fact the provider reports, so a provider without an endpoint raises
+    # instead of estimating, and a request with no message to count is refused
+    # instead of being given one.
+    def count_tokens(messages, tools:, model:, schema: nil, tool_prefs: nil, thinking: nil, headers: {}) # rubocop:disable Metrics/ParameterLists
+      raise UnsupportedTokenCountError, slug unless counts_tokens?
+      raise ArgumentError, 'There is no message to count tokens for' if messages.all? { |msg| msg.role == :system }
+
+      payload = render_count_tokens_payload(
+        messages_for_payload(messages),
+        tools: tools, tool_prefs: tool_prefs, model: model, schema: schema, thinking: thinking
+      )
+      response = @connection.post count_tokens_url(model:), payload do |req|
+        req.headers = headers.merge(req.headers) unless headers.empty?
+      end
+      parse_count_tokens_response(response)
+    end
+
+    # Whether the provider has an endpoint that counts the tokens of a request.
+    # A provider that has one includes its `CountTokens` module and says so;
+    # a provider that inherits from it without the endpoint says no.
+    def counts_tokens?
+      false
     end
 
     # The last word on the payload, after the caller's params are merged into it:
@@ -275,6 +302,20 @@ module RubyLLM
     end
 
     private
+
+    # The messages as the API takes them: attachments of a tool result travel in
+    # it, or in a message of their own after it (`ToolResultAttachments`).
+    def messages_for_payload(messages)
+      tool_results_carry_attachments? ? messages : ToolResultAttachments.relocate(messages)
+    end
+
+    # The count of an endpoint that answers `{ key => Integer }`.
+    def read_token_count(response, key)
+      count = response.body.is_a?(Hash) ? response.body[key] : nil
+      return count if count.is_a?(Integer)
+
+      raise Error.new(response, "The #{slug} token count answer has no integer '#{key}'")
+    end
 
     def validate_paint_inputs!(with:, mask:)
       return if with.nil? && mask.nil?

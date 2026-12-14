@@ -8,6 +8,11 @@ module RubyLLM
       include GPUStack::Models
       include GPUStack::Media
 
+      # Inherits the request shape of its parent, not an endpoint that counts it.
+      def counts_tokens?
+        false
+      end
+
       def api_base
         @config.gpustack_api_base
       end

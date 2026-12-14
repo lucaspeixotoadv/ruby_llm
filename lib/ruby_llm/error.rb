@@ -35,6 +35,13 @@ module RubyLLM
   # vectors while the caller believes it asked for retrieval-tuned ones.
   class UnsupportedEmbeddingTaskError < StandardError; end
 
+  # Raised when the provider has no endpoint that counts the tokens of a request.
+  class UnsupportedTokenCountError < StandardError
+    def initialize(provider = nil)
+      super(['Counting tokens is not supported', provider && "by #{provider}"].compact.join(' '))
+    end
+  end
+
   # Raised when RubyLLM cannot format an attachment for the selected provider.
   class UnsupportedAttachmentError < StandardError
     GUIDANCE = 'Consider using a model that supports this attachment type.'

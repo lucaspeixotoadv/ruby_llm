@@ -5,6 +5,7 @@ module RubyLLM
     # Native Gemini API implementation
     class Gemini < Provider
       include Gemini::Chat
+      include Gemini::CountTokens
       include Gemini::Embeddings
       include Gemini::Images
       include Gemini::Models

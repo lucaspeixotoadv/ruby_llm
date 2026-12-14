@@ -7,6 +7,11 @@ module RubyLLM
       include Perplexity::Chat
       include Perplexity::Models
 
+      # Inherits the request shape of its parent, not an endpoint that counts it.
+      def counts_tokens?
+        false
+      end
+
       def api_base
         @config.perplexity_api_base || 'https://api.perplexity.ai'
       end

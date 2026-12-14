@@ -8,6 +8,11 @@ module RubyLLM
       include Mistral::Models
       include Mistral::Embeddings
 
+      # Inherits the request shape of its parent, not an endpoint that counts it.
+      def counts_tokens?
+        false
+      end
+
       def api_base
         @config.mistral_api_base || 'https://api.mistral.ai/v1'
       end

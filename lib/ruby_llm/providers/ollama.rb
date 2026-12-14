@@ -8,6 +8,11 @@ module RubyLLM
       include Ollama::Media
       include Ollama::Models
 
+      # Inherits the request shape of its parent, not an endpoint that counts it.
+      def counts_tokens?
+        false
+      end
+
       def api_base
         @config.ollama_api_base
       end

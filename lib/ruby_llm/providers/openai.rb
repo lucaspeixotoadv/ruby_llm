@@ -5,6 +5,7 @@ module RubyLLM
     # OpenAI API integration.
     class OpenAI < Provider
       include OpenAI::Chat
+      include OpenAI::CountTokens
       include OpenAI::Embeddings
       include OpenAI::Models
       include OpenAI::Moderation

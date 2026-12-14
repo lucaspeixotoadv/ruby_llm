@@ -9,6 +9,11 @@ module RubyLLM
       include OpenRouter::Streaming
       include OpenRouter::Images
 
+      # Inherits the request shape of its parent, not an endpoint that counts it.
+      def counts_tokens?
+        false
+      end
+
       def api_base
         @config.openrouter_api_base || 'https://openrouter.ai/api/v1'
       end
