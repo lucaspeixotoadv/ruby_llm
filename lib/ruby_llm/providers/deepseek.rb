@@ -6,7 +6,7 @@ module RubyLLM
     class DeepSeek < OpenAI
       include DeepSeek::Chat
 
-      # Inherits the request shape of its parent, not an endpoint that counts it.
+      # Has no endpoint that counts the tokens of a request.
       def counts_tokens?
         false
       end

@@ -69,10 +69,10 @@ module RubyLLM
 
     # The input tokens of the request `complete` would send now, counted by the
     # provider's own endpoint. The payload is rendered by the same code as the
-    # completion's, then reduced to what the counting endpoint takes. Counting
-    # is a fact the provider reports, so a provider without an endpoint raises
-    # instead of estimating, and a request with no message to count is refused
-    # instead of being given one.
+    # completion's, then reduced to what the counting endpoint takes. The count
+    # is what the provider reports. A provider without the endpoint raises
+    # `UnsupportedTokenCountError`, and a request whose messages are all system
+    # messages raises `ArgumentError`.
     def count_tokens(messages, tools:, model:, schema: nil, tool_prefs: nil, thinking: nil, headers: {}) # rubocop:disable Metrics/ParameterLists
       raise UnsupportedTokenCountError, slug unless counts_tokens?
       raise ArgumentError, 'There is no message to count tokens for' if messages.all? { |msg| msg.role == :system }

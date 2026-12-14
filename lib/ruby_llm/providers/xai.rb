@@ -7,7 +7,7 @@ module RubyLLM
       include XAI::Chat
       include XAI::Models
 
-      # Inherits the request shape of its parent, not an endpoint that counts it.
+      # Has no endpoint that counts the tokens of a request.
       def counts_tokens?
         false
       end

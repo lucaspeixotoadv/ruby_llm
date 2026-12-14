@@ -35,6 +35,7 @@ O Chatwoot consome **sempre uma tag imutável**, nunca a branch.
 | `1.16.15` | parâmetros das ferramentas em JSON Schema no Gemini 2.5 em diante (`parametersJsonSchema`): o objeto livre deixa de chegar ao modelo sem campos |
 | `1.16.16` | a detecção de modelos de transcrição da Mistral (`voxtral`) deixa de usar regex de tempo polinomial (CVE-2026-67989) |
 | `1.16.17` | resposta do provedor que diz que o dinheiro da conta acabou (limite de gastos, créditos esgotados, cota sem saldo) vira `PaymentRequiredError`, e não `RateLimitError` |
+| `1.16.18` | `Chat#count_tokens`: os tokens de entrada da requisição que o chat enviaria agora, contados pelo endpoint do próprio provedor (Anthropic, Gemini, OpenAI) |
 
 `RubyLLM::VERSION` acompanha a tag: a partir da `1.16.3` a constante é a
 mesma coisa que a tag, e não mais a versão da base upstream. Ela ficou presa
@@ -902,3 +903,44 @@ não conta. O Gemini a usa também nos limites por minuto do plano gratuito, e a
 OpenAI na mensagem de `rate_limit_exceeded`. Um limite de requisições de verdade
 continua `RateLimitError`. Os demais provedores seguem como estavam, porque não
 há sinal que separe com segurança o saldo esgotado do limite de requisições.
+
+### 1.16.18 — contagem de tokens de entrada
+
+**O problema.** Quem monta um chat (modelo, instruções, ferramentas, schema e
+mensagens) precisa saber, antes de enviar, quantos tokens de entrada a requisição
+tem naquele modelo, para recusar uma configuração que não cabe no contexto.
+
+**A API.**
+
+- `RubyLLM::Chat#count_tokens` devolve um `Integer`: os tokens de entrada da
+  requisição que o chat enviaria agora.
+- `RubyLLM::Provider#count_tokens(messages, tools:, model:, schema: nil, tool_prefs: nil, thinking: nil, headers: {})`
+  monta o payload, o envia pela conexão do provedor (mesmos cabeçalhos de
+  autenticação, mesma URL base e mesmo mapeamento de erros da completion) e lê a
+  contagem da resposta.
+- Quem não tem endpoint de contagem levanta `RubyLLM::UnsupportedTokenCountError`
+  (`Provider#counts_tokens?` é `false`). Nunca devolve `0` nem `nil`. Os provedores
+  que herdam da OpenAI ou do Gemini (Azure, DeepSeek, GPUStack, Mistral, Ollama,
+  OpenRouter, Perplexity, xAI, Vertex AI) também levantam, porque o endpoint não é
+  o mesmo.
+- Sem mensagem que não seja de sistema, levanta `ArgumentError`. O método conta o
+  que recebe, e quem chama fornece o turno.
+
+**Os endpoints.** O payload sai do mesmo `render_payload` da completion, sem
+reescrever ferramentas, mensagens nem schema à mão.
+
+| Provedor | Endpoint | Payload |
+|---|---|---|
+| Anthropic | `POST /v1/messages/count_tokens` | o payload do Messages, sem `max_tokens`, `stream` e `temperature` |
+| Gemini | `POST /v1beta/models/{modelo}:countTokens` | `{generateContentRequest: {model: "models/{modelo}", ...corpo do generateContent}}`, com `systemInstruction`, `tools`, `toolConfig`, `contents` e `generationConfig` |
+| OpenAI | `POST /v1/responses/input_tokens` | o payload do Chat Completions reescrito no formato Responses |
+
+Na OpenAI, as mensagens de sistema viram `instructions`, as demais viram itens de
+`input` (chamadas de ferramenta viram `function_call`, resultados viram
+`function_call_output`), cada ferramenta sobe do `function` para o nível de cima, e
+o schema vai em `text.format`. No Responses o `strict` vale `true` quando omitido,
+e no Chat Completions vale `false`, então a ferramenta sempre leva `strict`
+explícito. O raciocínio (`thinking`) da mensagem do assistente não é contado na
+OpenAI, porque o Chat Completions não o devolve ao modelo no formato do Responses.
+Áudio na entrada levanta `UnsupportedAttachmentError`, porque o Responses não o
+aceita nesse campo.
