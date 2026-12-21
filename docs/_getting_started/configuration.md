@@ -294,6 +294,24 @@ RubyLLM.configure do |config|
 end
 ```
 
+### Keeping Connections Open
+{: .d-inline-block }
+
+v1.16.19+
+{: .label .label-green }
+
+By default every request opens its own connection to the provider, with its DNS lookup, TCP and TLS handshakes. Set `keep_alive_idle_seconds` to keep a connection open after its response and use it for the next request to the same destination:
+
+```ruby
+RubyLLM.configure do |config|
+  config.keep_alive_idle_seconds = 30 # nil by default
+end
+```
+
+A connection idle for longer than that is closed. Contexts, providers and API keys that share a destination (and proxy and TLS options) share the connections. If the provider closes a reused connection just as a request is sent on it, the request is sent once more on a new one, apart from `max_retries`. Call `RubyLLM.close_idle_connections` to close them when a process shuts down or between tests.
+
+The option works with the default `:net_http` adapter only. Setting another `faraday_adapter` with it raises `RubyLLM::ConfigurationError`.
+
 ## Logging & Debugging
 
 ### Basic Logging
@@ -555,6 +573,7 @@ RubyLLM.configure do |config|
   config.retry_interval_randomness = Float
   config.http_proxy = String
   config.faraday_adapter = Symbol # Defaults to :net_http
+  config.keep_alive_idle_seconds = Numeric # v1.16.19+ (nil by default)
 
   # Logging
   config.logger = Logger

@@ -36,6 +36,7 @@ O Chatwoot consome **sempre uma tag imutável**, nunca a branch.
 | `1.16.16` | a detecção de modelos de transcrição da Mistral (`voxtral`) deixa de usar regex de tempo polinomial (CVE-2026-67989) |
 | `1.16.17` | resposta do provedor que diz que o dinheiro da conta acabou (limite de gastos, créditos esgotados, cota sem saldo) vira `PaymentRequiredError`, e não `RateLimitError` |
 | `1.16.18` | `Chat#count_tokens`: os tokens de entrada da requisição que o chat enviaria agora, contados pelo endpoint do próprio provedor (Anthropic, Gemini, OpenAI) |
+| `1.16.19` | conexões com os provedores reaproveitadas entre pedidos (`keep_alive_idle_seconds`, ausente por padrão) |
 
 `RubyLLM::VERSION` acompanha a tag: a partir da `1.16.3` a constante é a
 mesma coisa que a tag, e não mais a versão da base upstream. Ela ficou presa
@@ -944,3 +945,38 @@ explícito. O raciocínio (`thinking`) da mensagem do assistente não é contado
 OpenAI, porque o Chat Completions não o devolve ao modelo no formato do Responses.
 Áudio na entrada levanta `UnsupportedAttachmentError`, porque o Responses não o
 aceita nesse campo.
+
+### 1.16.19 — a conexão reaproveitada
+
+**O problema.** O adaptador `net_http` do Faraday abre e fecha a conexão em volta de
+cada pedido, então cada pedido a um modelo paga o DNS, o TCP e o TLS. Numa ligação
+de voz esse tempo é silêncio que o contato ouve.
+
+**A API.**
+
+- `config.keep_alive_idle_seconds`, um número positivo. Ausente (o padrão), nada
+  muda. Presente, a conexão fica aberta depois da resposta e o próximo pedido ao
+  mesmo destino a usa, até ficar esse tempo parada.
+- Só funciona com o `faraday_adapter` `net_http`. Outro adaptador junto levanta
+  `RubyLLM::ConfigurationError`.
+- `RubyLLM.close_idle_connections` fecha as conexões paradas, no encerramento do
+  processo ou entre os testes.
+
+**Como funciona.** `HttpConnectionPool` guarda as conexões paradas do processo por
+destino (esquema, host, porta, proxy com as credenciais e opções de TLS). Ele não
+sabe de contas nem de chaves, já que a chave vai no cabeçalho de cada pedido.
+Ninguém espera por conexão. `PooledNetHttpAdapter` estende o adaptador do Faraday e
+troca só a obtenção e a devolução da conexão.
+
+- A conexão volta só depois de a resposta ser lida até o fim. Erro, prazo vencido,
+  `throw` e `Thread#raise` a fecham.
+- Só o conjunto decide se uma conexão parada ainda serve. Ele confere o tempo
+  parada e o socket, consumindo o que o TLS tiver mandado (tíquetes de sessão). A
+  conferência do `Net::HTTP` antes do envio é desligada na conexão reaproveitada,
+  porque em versões como a 0.10 o `eof?` dela fica preso, sem prazo, num tíquete
+  que chegue nesse intervalo.
+- Quando o provedor fecha a conexão no instante do envio, o pedido é repetido uma
+  vez, numa conexão nova. Vale só para conexão reaproveitada, sem nenhum byte de
+  resposta e com erro de conexão fechada. Prazo vencido nunca se repete. Essa
+  repetição não conta em `max_retries`.
+- Um processo filho começa sem conexões e não fecha as do pai.

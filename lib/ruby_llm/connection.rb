@@ -124,9 +124,24 @@ module RubyLLM
       faraday.request :multipart
       faraday.request :json
       faraday.response :json
-      adapter = @config.respond_to?(:faraday_adapter) ? @config.faraday_adapter : :net_http
-      faraday.adapter(adapter || :net_http)
+      setup_adapter(faraday)
       faraday.use :llm_errors, provider: @provider
+    end
+
+    # `keep_alive_idle_seconds` swaps Net::HTTP's adapter for the pooled one,
+    # so it cannot be combined with another adapter.
+    def setup_adapter(faraday)
+      adapter = (@config.respond_to?(:faraday_adapter) && @config.faraday_adapter) || :net_http
+      idle_seconds = @config.keep_alive_idle_seconds if @config.respond_to?(:keep_alive_idle_seconds)
+      return faraday.adapter(adapter) unless idle_seconds
+
+      unless adapter == :net_http
+        raise ConfigurationError,
+              "keep_alive_idle_seconds works with the net_http adapter, but faraday_adapter is #{adapter.inspect}. " \
+              'Set only one of them.'
+      end
+
+      faraday.adapter(PooledNetHttpAdapter, { idle_seconds: idle_seconds })
     end
 
     def setup_http_proxy(faraday)

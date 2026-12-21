@@ -64,6 +64,7 @@ module RubyLLM
     option :instrumenter, nil
     option :deprecation_behavior, :warn
     option :faraday_adapter, :net_http
+    option :keep_alive_idle_seconds, nil
     option :log_file, -> { $stdout }
     option :log_level, -> { ENV['RUBYLLM_DEBUG'] ? Logger::DEBUG : Logger::INFO }
     option :log_stream_debug, -> { ENV['RUBYLLM_STREAM_DEBUG'] == 'true' }
@@ -78,6 +79,15 @@ module RubyLLM
 
     def instance_variables
       super.reject { |ivar| ivar.to_s.match?(/_id|_key|_secret|_token$/) }
+    end
+
+    def keep_alive_idle_seconds=(value)
+      value = nil if value.is_a?(String) && value.strip.empty?
+      unless value.nil? || (value.is_a?(Numeric) && value.real? && value.positive? && value.finite?)
+        raise ConfigurationError, "keep_alive_idle_seconds must be a positive number of seconds, not #{value.inspect}"
+      end
+
+      @keep_alive_idle_seconds = value
     end
 
     def log_regexp_timeout=(value)

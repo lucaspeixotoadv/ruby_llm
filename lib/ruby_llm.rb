@@ -76,6 +76,12 @@ module RubyLLM
       Transcription.transcribe(...)
     end
 
+    # Closes the idle connections kept by `keep_alive_idle_seconds`, for a
+    # process that is shutting down or a test suite between examples.
+    def close_idle_connections
+      HttpConnectionPool.instance.clear
+    end
+
     def models
       Models.instance
     end
